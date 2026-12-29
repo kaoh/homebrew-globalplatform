@@ -1,3 +1,4 @@
+require "json"
 require "open3"
 
 class Globalplatform < Formula
@@ -97,10 +98,18 @@ class Globalplatform < Formula
   end
 
   test do
-    oe, status = Open3.capture2e("#{bin}/gpshell3", "--help")
-    puts oe
-    assert_predicate status, :success?
-    assert_match(/gpshell3/, oe)
+    requests = [
+      { jsonrpc: "2.0", id: 1, method: "initialize",
+        params: { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "brew-test", version: "1" } } },
+      { jsonrpc: "2.0", method: "notifications/initialized" },
+      { jsonrpc: "2.0", id: 2, method: "tools/list", params: {} },
+    ]
+    input = requests.map(&:to_json).join("\n") + "\n"
+    output, errors, status = Open3.capture3((bin/"gpshell3").to_s, "--mcp", stdin_data: input)
+    assert_predicate status, :success?, errors
+    responses = output.lines.map { |line| JSON.parse(line) }.to_h { |reply| [reply.fetch("id"), reply.fetch("result")] }
+    assert_equal "gpshell3", responses.fetch(1).fetch("serverInfo").fetch("name")
+    assert_includes responses.fetch(2).fetch("tools").map { |tool| tool.fetch("name") }, "gpshell3_list_apps"
   end
 
   private
