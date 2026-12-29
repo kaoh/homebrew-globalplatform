@@ -37,9 +37,6 @@ jobs:
           - name: Linux x86_64
             runner: ubuntu-22.04
             produces_bottle: true
-          - name: macOS 14 arm64
-            runner: macos-14
-            produces_bottle: true
           - name: macOS 15 arm64
             runner: macos-15
             produces_bottle: true

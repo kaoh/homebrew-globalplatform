@@ -3,16 +3,11 @@ require "open3"
 class Globalplatform < Formula
   desc "C library + command-line for Open- / GlobalPlatform smart cards"
   homepage "https://kaoh.github.io/globalplatform/"
-  url "https://github.com/kaoh/globalplatform.git", tag: "3.0.0"
-  revision 2
+  url "https://github.com/kaoh/globalplatform.git", tag: "3.1.0"
   head "https://github.com/kaoh/globalplatform.git", branch: "master"
 
   bottle do
-    root_url "https://github.com/kaoh/homebrew-globalplatform/releases/download/3.0.0_2"
-    sha256 cellar: :any, arm64_tahoe:   "558f7f8876f7a69a9ffc335fbf1f0dec19a8212bad9a4703d468d1104ea7f331"
-    sha256 cellar: :any, arm64_sequoia: "e61dcd56a75554c9cf7c72ad1f62a1421c0dcb82caf3ec9fe561adcd85446538"
-    sha256 cellar: :any, arm64_sonoma:  "8cacf6e31fcbbfd4d9309f15bc03969f5857eed2053b412e40ffe675807720d9"
-    sha256 cellar: :any, x86_64_linux:  "e7ce7d52c78463a77f6e0dd5f54fbf1ea67880255d93eb3848266f644a6f0fd4"
+    root_url "https://github.com/kaoh/homebrew-globalplatform/releases/download/3.1.0"
   end
 
   depends_on "cmake" => :build
