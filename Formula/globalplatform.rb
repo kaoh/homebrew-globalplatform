@@ -98,16 +98,20 @@ class Globalplatform < Formula
   end
 
   test do
+    client = { name: "brew-test", version: "1" }
     requests = [
       { jsonrpc: "2.0", id: 1, method: "initialize",
-        params: { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "brew-test", version: "1" } } },
+        params: { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: client } },
       { jsonrpc: "2.0", method: "notifications/initialized" },
       { jsonrpc: "2.0", id: 2, method: "tools/list", params: {} },
     ]
     input = requests.map(&:to_json).join("\n") + "\n"
     output, errors, status = Open3.capture3((bin/"gpshell3").to_s, "--mcp", stdin_data: input)
     assert_predicate status, :success?, errors
-    responses = output.lines.map { |line| JSON.parse(line) }.to_h { |reply| [reply.fetch("id"), reply.fetch("result")] }
+    responses = output.lines.to_h do |line|
+      reply = JSON.parse(line)
+      [reply.fetch("id"), reply.fetch("result")]
+    end
     assert_equal "gpshell3", responses.fetch(1).fetch("serverInfo").fetch("name")
     assert_includes responses.fetch(2).fetch("tools").map { |tool| tool.fetch("name") }, "gpshell3_list_apps"
   end
