@@ -9,6 +9,9 @@ class Globalplatform < Formula
 
   bottle do
     root_url "https://github.com/kaoh/homebrew-globalplatform/releases/download/3.1.0"
+    sha256 cellar: :any, arm64_tahoe:   "bca8e8843d7e6af4ab298f5b44fbf75fb1e3e8a08a21ccbbe42130fab7107e87"
+    sha256 cellar: :any, arm64_sequoia: "267a748ceda6e6c8094aa24ed0b1fc750f65c2fb6b59f63dcb6759b6a9b67527"
+    sha256 cellar: :any, x86_64_linux:  "052383eef4ec7ca93e541512a8671ce4fd09812895fc91db7d88e62c4a97bac8"
   end
 
   depends_on "cmake" => :build
