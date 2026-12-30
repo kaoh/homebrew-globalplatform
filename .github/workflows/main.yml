@@ -144,6 +144,7 @@ jobs:
           root_url="https://github.com/${GITHUB_REPOSITORY}/releases/download/${effective_release_tag}"
           brew install --build-bottle --keep-tmp --formula "$FORMULA"
           brew test "$FORMULA"
+          bash .github/test-offline.sh "$(brew --prefix "$FORMULA")"
           brew bottle --json --no-rebuild --root-url="$root_url" "$FORMULA"
 
       - name: Show CTest output
@@ -178,8 +179,13 @@ jobs:
             fi
           done
 
-          env -i HOME="$HOME" PATH="$homebrew_prefix/bin:/usr/bin:/bin" \
-            "$keg_prefix/bin/gpshell3" --help >/dev/null
+          # Trace the installed launcher so its system PC/SC search path is active.
+          trace="$RUNNER_TEMP/loader.log"
+          env -i HOME="$HOME" PATH="$homebrew_prefix/bin:/usr/bin:/bin" LD_DEBUG=libs \
+            "$keg_prefix/bin/gpshell3" --help >/dev/null 2>"$trace"
+          loaded="$(awk '/calling init: .*libpcsclite[.]so[.]1$/ { print $NF }' "$trace")"
+          echo "PC/SC resolved to $loaded"
+          [[ "$loaded" -ef "$system_pcsc_library" ]]
 
       - name: Validate source build on non-bottling runners
         if: ${{ !matrix.produces_bottle }}
