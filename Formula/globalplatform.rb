@@ -4,7 +4,7 @@ require "open3"
 class Globalplatform < Formula
   desc "C library + command-line for Open- / GlobalPlatform smart cards"
   homepage "https://kaoh.github.io/globalplatform/"
-  url "https://github.com/kaoh/globalplatform.git", tag: "3.1.0"
+  url "https://github.com/kaoh/globalplatform.git", tag: "3.1.0", revision: "ef1481cff1fc05a40268654c79aeb79aa09df667"
   head "https://github.com/kaoh/globalplatform.git", branch: "master"
 
   bottle do
@@ -60,6 +60,11 @@ class Globalplatform < Formula
       inreplace "globalplatform/cmake_modules/FindPCSC.cmake",
                 "INCLUDE(FindPackageHandleStandardArgs)",
                 "set(PCSC_LIBRARIES \"#{system_pcsc_library}\")\n\nINCLUDE(FindPackageHandleStandardArgs)"
+      # GPShell overrides CMake's build RPATH. Keep Homebrew glibc ahead of
+      # the system library directory needed for PC/SC in the CAP test.
+      inreplace "gpshell/src/CMakeLists.txt",
+                'BUILD_RPATH "${_gpshell_plugin_rpath}"',
+                'BUILD_RPATH "${CMAKE_BUILD_RPATH};${_gpshell_plugin_rpath}"'
       ENV.append "CFLAGS", "-isystem/usr/include/PCSC"
       cmake_args << "-DCMAKE_BUILD_RPATH=#{homebrew_glibc_lib};#{HOMEBREW_PREFIX}/lib;#{system_pcsc_library.dirname}"
       cmake_args << "-DCMAKE_INSTALL_RPATH=#{homebrew_glibc_lib};#{HOMEBREW_PREFIX}/lib;" \
@@ -67,18 +72,63 @@ class Globalplatform < Formula
       cmake_args << "-DPKG_CONFIG_EXECUTABLE=#{system_pkg_config}"
     end
 
-    system "cmake", ".", *cmake_args
-    system "make", "install"
-    system "make", "test"
-    system "make", "install", "MANDIR=#{man}"
-    install_linux_pcsc_launchers if OS.linux?
-    if OS.mac?
+    system "cmake", "-S", ".", "-B", "build", *cmake_args
+    system "cmake", "--build", "build"
+    system "ctest", "--test-dir", "build", "--output-on-failure", "--no-tests=error"
+    system "cmake", "--install", "build"
+
+    if OS.linux?
+      %w[gpshell gpshell3].each do |name|
+        executable = bin/name
+        libexec.install executable
+        target = libexec/name
+        executable.write <<~SH
+          #!/bin/sh
+          set -eu
+
+          pcsc_library=""
+          for candidate in "${PCSCLITE_LIBRARY:-}" \\
+            /usr/lib/x86_64-linux-gnu/libpcsclite.so.1 \\
+            /lib/x86_64-linux-gnu/libpcsclite.so.1 \\
+            /usr/lib/aarch64-linux-gnu/libpcsclite.so.1 \\
+            /lib/aarch64-linux-gnu/libpcsclite.so.1 \\
+            /usr/lib64/libpcsclite.so.1 \\
+            /lib64/libpcsclite.so.1 \\
+            /usr/lib/libpcsclite.so.1 \\
+            /lib/libpcsclite.so.1; do
+            if [ -r "$candidate" ]; then
+              pcsc_library="$candidate"
+              break
+            fi
+          done
+
+          if [ -z "$pcsc_library" ]; then
+            echo "gpshell requires the distribution libpcsclite.so.1 library." >&2
+            exit 127
+          fi
+
+          pcsc_library_dir="${pcsc_library%/*}"
+          exec "#{HOMEBREW_PREFIX}/lib/ld.so" \\
+            --library-path "#{homebrew_glibc_lib}:#{HOMEBREW_PREFIX}/lib:$pcsc_library_dir" \\
+            "#{target}" "$@"
+        SH
+        executable.chmod 0755
+      end
+    else
       rpath = lib.to_s
       MachO::Tools.add_rpath (bin/"gpshell").to_s, rpath
       MachO::Tools.add_rpath (bin/"gpshell3").to_s, rpath
       MachO::Tools.add_rpath (lib/"libgppcscconnectionplugin.1.dylib").to_s, rpath
+
+      targets = Dir[lib/"**/*.{dylib,so,bundle}", bin/"*"]
+                .select { |path| File.file?(path) }
+                .map { |path| Pathname(path).realpath.to_s }
+                .uniq
+
+      targets.each do |path|
+        system "/usr/bin/codesign", "--force", "--sign", "-", path
+      end
     end
-    resign_macos_binaries if OS.mac?
   end
 
   def caveats
@@ -114,56 +164,5 @@ class Globalplatform < Formula
     end
     assert_equal "gpshell3", responses.fetch(1).fetch("serverInfo").fetch("name")
     assert_includes responses.fetch(2).fetch("tools").map { |tool| tool.fetch("name") }, "gpshell3_list_apps"
-  end
-
-  private
-
-  def install_linux_pcsc_launchers
-    %w[gpshell gpshell3].each do |name|
-      executable = bin/name
-      libexec.install executable
-      executable.write <<~SH
-        #!/bin/sh
-        set -eu
-
-        pcsc_library=""
-        for candidate in "${PCSCLITE_LIBRARY:-}" \\
-          /usr/lib/x86_64-linux-gnu/libpcsclite.so.1 \\
-          /lib/x86_64-linux-gnu/libpcsclite.so.1 \\
-          /usr/lib/aarch64-linux-gnu/libpcsclite.so.1 \\
-          /lib/aarch64-linux-gnu/libpcsclite.so.1 \\
-          /usr/lib64/libpcsclite.so.1 \\
-          /lib64/libpcsclite.so.1 \\
-          /usr/lib/libpcsclite.so.1 \\
-          /lib/libpcsclite.so.1; do
-          if [ -r "$candidate" ]; then
-            pcsc_library="$candidate"
-            break
-          fi
-        done
-
-        if [ -z "$pcsc_library" ]; then
-          echo "gpshell requires the distribution libpcsclite.so.1 library." >&2
-          exit 127
-        fi
-
-        pcsc_library_dir="${pcsc_library%/*}"
-        exec "#{HOMEBREW_PREFIX}/lib/ld.so" \\
-          --library-path "#{formula_opt_lib("glibc")}:#{HOMEBREW_PREFIX}/lib:$pcsc_library_dir" \\
-          "#{libexec/name}" "$@"
-      SH
-      executable.chmod 0755
-    end
-  end
-
-  def resign_macos_binaries
-    targets = Dir[lib/"**/*.{dylib,so,bundle}", bin/"*"]
-              .select { |path| File.file?(path) }
-              .map { |path| Pathname(path).realpath.to_s }
-              .uniq
-
-    targets.each do |path|
-      system "/usr/bin/codesign", "--force", "--sign", "-", path
-    end
   end
 end

@@ -51,13 +51,13 @@ jobs:
             produces_bottle: false
     steps:
       - name: Check out target branch
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.ref_name }}
           fetch-depth: 0
 
       - name: Set up Homebrew
-        uses: Homebrew/actions/setup-homebrew@main
+        uses: Homebrew/actions/setup-homebrew@ac9dd0a253d1692608ed2b53a3ab20ff2fdb41ba
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
 
@@ -172,7 +172,7 @@ jobs:
             "$keg_prefix/lib/libglobalplatform.so" \
             "$keg_prefix/lib/libgppcscconnectionplugin.so"; do
             test -e "$target"
-            if readelf -d "$target" | grep -Fq "$homebrew_prefix/opt/pcsc-lite"; then
+            if readelf -d "$target" | grep -F "$homebrew_prefix/opt/pcsc-lite" >/dev/null; then
               echo "Homebrew pcsc-lite RPATH found in $target"
               exit 1
             fi
@@ -210,7 +210,7 @@ jobs:
 
       - name: Upload bottle artifacts
         if: ${{ always() && matrix.produces_bottle }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: bottles-${{ matrix.runner }}
           path: artifact-output
@@ -224,18 +224,18 @@ jobs:
       contents: write
     steps:
       - name: Check out target branch
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.ref_name }}
           fetch-depth: 0
 
       - name: Set up Homebrew
-        uses: Homebrew/actions/setup-homebrew@main
+        uses: Homebrew/actions/setup-homebrew@ac9dd0a253d1692608ed2b53a3ab20ff2fdb41ba
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Set up Git user
-        uses: Homebrew/actions/git-user-config@main
+        uses: Homebrew/actions/git-user-config@ac9dd0a253d1692608ed2b53a3ab20ff2fdb41ba
 
       - name: Link tap into Homebrew
         shell: bash
@@ -289,7 +289,7 @@ jobs:
           ruby -c Formula/globalplatform.rb
 
       - name: Download bottle artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: bottles-*
           merge-multiple: true
