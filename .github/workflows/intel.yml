@@ -1,0 +1,52 @@
+name: Intel macOS source checks
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  FORMULA: kaoh/globalplatform/globalplatform
+
+jobs:
+  source-test:
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-15-intel, macos-26-intel]
+    steps:
+      - name: Check out target branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+
+      - name: Set up Homebrew
+        uses: Homebrew/actions/setup-homebrew@ac9dd0a253d1692608ed2b53a3ab20ff2fdb41ba
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Link tap into Homebrew
+        shell: bash
+        run: |
+          set -euo pipefail
+          HOMEBREW_REPOSITORY="$(brew --repository)"
+          HOMEBREW_TAP_DIR="${HOMEBREW_REPOSITORY}/Library/Taps/kaoh/homebrew-globalplatform"
+          mkdir -p "$(dirname "$HOMEBREW_TAP_DIR")"
+          rm -rf "$HOMEBREW_TAP_DIR"
+          ln -s "$GITHUB_WORKSPACE" "$HOMEBREW_TAP_DIR"
+
+      - name: Build from source and test the installed binaries
+        shell: bash
+        run: |
+          set -euo pipefail
+          brew install --formula --build-from-source "$FORMULA"
+          brew test "$FORMULA"
+          keg_prefix="$(brew --prefix "$FORMULA")"
+          bash .github/test-offline.sh "$keg_prefix"
+          /usr/bin/codesign --verify --strict --verbose=2 "$keg_prefix/bin/gpshell" "$keg_prefix/bin/gpshell3"
+          while IFS= read -r -d '' dylib; do
+            /usr/bin/codesign --verify --strict --verbose=2 "$dylib"
+          done < <(find "$keg_prefix/lib" -type f \( -name "*.dylib" -o -name "*.so" -o -name "*.bundle" \) -print0)

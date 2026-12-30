@@ -72,7 +72,7 @@ If the Homebrew package should supersede an earlier package without changing the
 
 ## Build Bottles and Release
 
-The release workflow is run manually in GitHub Actions from a branch of this repository. It builds bottles on Linux and Apple Silicon macOS, validates source builds on Intel macOS, merges the bottle hashes into the formula, commits the updated formula, creates the tag and creates a GitHub release.
+The release workflow is run manually in GitHub Actions from a branch of this repository. It builds bottles on Linux and Apple Silicon macOS, merges the bottle hashes into the formula, commits the updated formula, creates the tag and creates a GitHub release.
 
 Open the `release bottles` workflow in GitHub Actions and start it with:
 
@@ -101,7 +101,7 @@ After the workflow has completed successfully:
 
 ## Notes
 
-There are GitHub runners for macOS and Linux that are building the bottles. The Intel macOS runners are kept for source-build validation only. Homebrew `test-bot` currently skips Intel Sequoia/Tahoe bottle creation when dependencies are not bottled on those exact platforms.
+The release requires bottles for Linux x86_64 and Apple Silicon on macOS 15 and 26. Homebrew [classifies Intel macOS as Tier 3](https://docs.brew.sh/Support-Tiers). To check a source build on Intel macOS 15 and 26, run the separate `Intel macOS source checks` workflow. It has read-only access and does not publish artifacts.
 
 ## Formulae Documentation
 

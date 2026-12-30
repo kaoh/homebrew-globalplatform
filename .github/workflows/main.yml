@@ -36,19 +36,10 @@ jobs:
         include:
           - name: Linux x86_64
             runner: ubuntu-22.04
-            produces_bottle: true
           - name: macOS 15 arm64
             runner: macos-15
-            produces_bottle: true
-          - name: macOS 15 Intel
-            runner: macos-15-intel
-            produces_bottle: false
           - name: macOS 26 arm64
             runner: macos-26
-            produces_bottle: true
-          - name: macOS 26 Intel
-            runner: macos-26-intel
-            produces_bottle: false
     steps:
       - name: Check out target branch
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -133,7 +124,6 @@ jobs:
           brew test-bot --only-tap-syntax --tap="$TAP"
 
       - name: Build bottles
-        if: ${{ matrix.produces_bottle }}
         shell: bash
         env:
           PACKAGE_VERSION: ${{ inputs.package_version }}
@@ -187,25 +177,7 @@ jobs:
           echo "PC/SC resolved to $loaded"
           [[ "$loaded" -ef "$system_pcsc_library" ]]
 
-      - name: Validate source build on non-bottling runners
-        if: ${{ !matrix.produces_bottle }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          brew install --formula --build-from-source "$FORMULA"
-          brew test "$FORMULA"
-
-          if [[ "$RUNNER_OS" == "macOS" ]]; then
-            keg_prefix="$(brew --prefix "$FORMULA")"
-            /usr/bin/codesign --verify --strict --verbose=2 "$keg_prefix/bin/gpshell"
-
-            while IFS= read -r -d '' dylib; do
-              /usr/bin/codesign --verify --strict --verbose=2 "$dylib"
-            done < <(find "$keg_prefix/lib" -type f \( -name "*.dylib" -o -name "*.so" -o -name "*.bundle" \) -print0)
-          fi
-
       - name: Collect bottle artifacts
-        if: ${{ always() && matrix.produces_bottle }}
         shell: bash
         run: |
           set -euo pipefail
@@ -215,7 +187,6 @@ jobs:
             -exec cp -v {} artifact-output/ \; || true
 
       - name: Upload bottle artifacts
-        if: ${{ always() && matrix.produces_bottle }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: bottles-${{ matrix.runner }}
